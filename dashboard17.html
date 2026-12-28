@@ -1,6 +1,14 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>FMS｜月度巡檢快照</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#17384a;background:#eff4f3;font:16px/1.55 system-ui}main{max-width:1060px;padding:22px 16px 60px;margin:auto}header,.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}header{font-weight:700;color:#156055}h1{font-size:clamp(26px,4vw,38px);margin:22px 0 4px}h2{font-size:19px;margin:0 0 14px}small,#state{color:#496471;font-size:14px;overflow-wrap:anywhere}button,select,input,a{font:inherit;border-radius:10px;border:1px solid #b7cfce;background:white;color:#17574f;padding:10px 13px;min-width:0}button,a{cursor:pointer;text-decoration:none;font-weight:650}button:disabled{opacity:.5}#export,#login{background:#11675b;color:white;border-color:transparent}section,.card{background:white;padding:20px;border-radius:18px;margin-top:16px;box-shadow:0 4px 24px #174c4907}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card{padding:16px}.card b{display:block;font-size:28px}.hero{background:#143b49;color:white}.hero small{color:#c6e5e0}.hero b{font-size:42px;letter-spacing:-1px}progress{width:100%;accent-color:#13a08b;height:13px}.warn{color:#a04512}.scroll{overflow:auto;max-height:450px}table{width:100%;white-space:nowrap;border-collapse:collapse}th,td{text-align:right;padding:11px;border-bottom:1px solid #e6eeeb;font-size:15px}th{position:sticky;top:0;background:#eaf3ef;color:#246457}td:first-child,th:first-child{text-align:left}td:last-child{max-width:320px;white-space:normal;overflow-wrap:anywhere}td progress{width:65px;margin-right:9px}#state{margin-bottom:16px}#notice{color:#984414}label{flex:1;font-size:14px}label>*{display:block;width:100%}label{min-width:120px}#filters{align-items:end}#stamp{display:block;margin:10px 0}#list td{text-align:left}#list th{text-align:left}summary{cursor:pointer}details{margin-top:20px} @media(max-width:690px){.grid{grid-template-columns:1fr 1fr;gap:8px}.card{margin-top:8px}section{padding:15px}#export{width:100%}th,td{padding:9px;font-size:14px}.row{gap:8px}td progress{display:none}}
+#filters label{min-width:0}#filters label>*{min-width:0;max-width:100%;height:48px;font-size:16px;margin:4px 0 0}
+@media(max-width:800px){
+ #filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+ #filters label:nth-of-type(-n+2),#export{grid-column:1/-1}
+ #reload{height:48px}
+ #period{-webkit-appearance:none;appearance:none;text-align:left}
+ #period::-webkit-date-and-time-value{text-align:left}
+}
 </style>
 <main><header>FMS　/　G17-17 · DEMO <a href="./inspect15.html">G17-15 巡檢 ↗</a></header>
 <h1>月度巡檢快照</h1><div class="row"><div id="state" role="status">正在核對權限…</div><button id="login" hidden>Google 登入</button><button id="logout" hidden>切換帳戶</button></div>
