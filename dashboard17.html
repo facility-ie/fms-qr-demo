@@ -15,7 +15,7 @@
 <div id="board" hidden>
 <div class="row" id="filters"><label>巡檢月份<input id="period" type="month" min="2026-12"></label><label>設備類別<select id="type"><option value="">全部設備</option><option value="FE">滅火器</option><option value="WD">飲水機</option><option value="HY">消防栓</option></select></label><label>責任人<select id="owner"><option value="">全部人員</option><option value="T">現場技術員</option><option value="M">主管</option><option value="U">待分派</option></select></label><button id="reload">更新</button><button id="export" disabled>下載 Excel</button></div>
 <small id="stamp"></small><div id="notice" role="status"></div>
-<div id="body" hidden><section><h2>主檔同步與封存</h2><div id="source"></div><small>G17-15 巡檢入口仍使用原清冊。新增設備僅列入本看板，尚未開放巡檢。</small></section>
+<div id="body" hidden><section><h2>主檔同步與封存</h2><div id="source"></div><small>G17-18 · 每日同步後，符合條件的新滅火器與飲水機會列為「待分派」。請至 G17-15 巡檢入口分派責任人。</small></section>
 <section class="hero"><div class="row"><div><small>月度巡檢完成率</small><br><b id="rate"></b></div><div id="ratio"></div></div><progress id="bar" max="1"></progress><small>已檢含正常與異常，應檢含待分派。異常結案另計。</small></section>
 <div class="grid" id="cards"></div>
 <section><h2>設備類別進度</h2><div class="scroll" id="categories"></div></section>
