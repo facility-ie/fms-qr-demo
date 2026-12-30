@@ -4,13 +4,13 @@ async function boot(){const [{initializeApp},A,D,{default:config}]=await Promise
 async function read33(get,m){if(!navigator.onLine )throw Error();const base='demo19/dispatch/',[v,j,l,done,reg]=await Promise.all(['demo20/view',base+'months/'+m,base+'log','done15/'+m,'roster15'].map(get)),idx=v.idx||{},jobs=j||{},logs=l||{},bad=[],latest=new Map(),owners=new Map();if(!reg||v.month!==m)throw Error('月份或清冊不符');for(const row of Object.values(logs).filter(r=>r.m===m).sort((x,y)=>x.at-y.at))for(const [c,ch] of Object.entries(row.changes||{}))latest.set(c,ch.to);for(const [k,u] of Object.entries(v.users))for(const [c,t] of Object.entries(u.tasks||{})){if(owners.has(c)||idx[c]?.key!==k||idx[c]?.id!==t.id||!reg[c]||done?.[c])bad.push(c+' 個人任務不符');owners.set(c,u.id)}for(const c of Object.keys(idx))if(!owners.has(c))bad.push(c+' 缺個人任務');for(const [c,a] of Object.entries(jobs))if(a.owner!==owners.get(c)||a.id!==idx[c]?.id)bad.push(c+' 直接分派與任務不同，請核對規則');for(const [c,to] of latest)if((jobs[c]?.owner||'')!==to||(!to&&owners.has(c)))bad.push(c+' 歷程與現況不同');if(Object.keys(reg).length!==owners.size+Object.keys(done||{}).length+v.unassigned)bad.push('清冊總數不符');if(Date.now()>=v.expire)bad.push('快照過期');return {v,jobs,logs,bad,owners,latest}}
 
 
-function cloud35(box,boss,ticket){
+function cloud35(box,boss,ticket,refresh,bind){
 const panel=document.createElement('section');panel.className='plan';box.prepend(panel);const user=auth.currentUser,ref=D.ref(db,'demo35');let busy=false;
 const add=(tag,text)=>{const x=document.createElement(tag);x.textContent=text;panel.append(x);return x};
 add('h2','雲端撤銷驗證');add('small','獨立測試清單 D35-01 ～ 07。僅第 7 台可撤銷，原派工保持不變。');const msg=add('p','讀取中…');
 async function load(){if(busy||!panel.isConnected||seq!==ticket)return;busy=true;let r;const ok=()=>connected33&&navigator.onLine&&seq===ticket&&auth.currentUser?.uid===user.uid&&panel.isConnected;
-try{if(!ok())throw Error();r=(await D.get(ref)).val();if(!ok())throw Error();const rows=Object.entries(r?.events||{}).sort((a,b)=>b[1].rev-a[1].rev);if(r&&(rows.length!==r.rev||rows[0][0]!==r.last||rows[0][1].assigned!==r.assigned||rows.some(([,e],i)=>e.rev!==r.rev-i||e.assigned!==(e.rev%2===1)||e.asset!=='D35-07')))throw Error();
-msg.textContent=r?'雲端已確認 · 演練 '+(r.assigned?7:6)+' 台 · 版本 '+r.rev:'尚未建立測試清單';
+try{if(!ok())throw Error();r=(await D.get(ref)).val();if(!ok()||!panel.isConnected)throw Error();const rows=Object.entries(r?.events||{}).sort((a,b)=>b[1].rev-a[1].rev);if(r&&(rows.length!==r.rev||rows[0][0]!==r.last||rows[0][1].assigned!==r.assigned||rows.some(([,e],i)=>e.rev!==r.rev-i||e.assigned!==(e.rev%2===1)||e.asset!=='D35-07')))throw Error();
+const stop=D.onValue(D.ref(db,'demo35/rev'),snap=>{if(!busy&&ok()&&snap.val()!==(r?.rev??null))refresh()},()=>{if(panel.isConnected)msg.textContent='同步中斷，請重新整理'});bind(stop);msg.textContent=r?'雲端已確認 · 演練 '+(r.assigned?7:6)+' 台 · 版本 '+r.rev:'尚未建立測試清單';
 if(r)add('small',Array.from({length:r.assigned?7:6},(_,i)=>'D35-0'+(i+1)).join(' · '));
 if(boss){const action=add('button',!r?'建立 7 台測試清單':r.assigned?'撤銷測試設備 D35-07':'還原測試設備 D35-07');action.onclick=async()=>{if(busy||!ok())return;busy=true;action.disabled=true;msg.textContent='等待雲端回執，請勿重送';const id=D.push(D.ref(db,'demo35/events')).key,rev=(r?.rev||0)+1,assigned=!r?.assigned;
 try{const latest=(await D.get(ref)).val();if(!ok()||latest?.rev!==r?.rev)throw Error();await D.update(ref,{rev,assigned,last:id,['events/'+id]:{rev,assigned,at:D.serverTimestamp(),by:user.uid,asset:'D35-07'}});const result=(await D.get(ref)).val(),e=result?.events?.[id];if(!ok()||result.last!==id||result.rev!==rev||result.assigned!==assigned||e?.by!==user.uid||e.rev!==rev||e.assigned!==assigned||!Number.isFinite(e.at))throw Error();location.reload()}catch(err){msg.textContent='未確認寫入，請重新整理核對歷程。'+(err.code||'')}}}
@@ -18,9 +18,9 @@ add('strong','雲端演練歷程 · '+rows.length+' 筆');for(const [id,e] of ro
 }catch{msg.textContent='無法核對演練，請重新整理。'}finally{busy=false}}
 load()}
 function reminders(user,key,boss){
- watch();const ticket=++seq,box=el('todo'),m=user.month,base='demo19/dispatch/',get=async p=>(await D.get(D.ref(db,p))).val();let generation=0;
+ watch();const ticket=++seq,box=el('todo'),m=user.month,base='demo19/dispatch/',get=async p=>(await D.get(D.ref(db,p))).val();let generation=0,unbind35=()=>{};
  const current=()=>ticket===seq&&auth.currentUser?.email===user.email;
- async function refresh(){const turn=++generation;if(!current())return;box.replaceChildren();el('task').textContent='等待雲端核對';box.textContent='正在核對派工…';
+ async function refresh(){unbind35();const turn=++generation;if(!current())return;box.replaceChildren();el('task').textContent='等待雲端核對';box.textContent='正在核對派工…';
  try{if(!connected33||!navigator.onLine)throw Error();
  const path='demo20/view/users/'+key,rev=boss?await get(base+'rev'):null;
  const [a,marks,u]=await Promise.all([boss?read33(get,m):null,boss?get('demo31/undo'):null,get(path)]);
@@ -31,12 +31,12 @@ function reminders(user,key,boss){
  const count=o=>Object.keys(o||{}).length;el('task').textContent='本月指派給我 '+count(u.tasks)+' 台 · 掃碼與填報';
  put('strong','已核對 · '+time33(Date.now()));put('small','台北時間 · 既有派工唯讀');
  for(const person of boss?Object.values(a.v.users):[u]){const tasks=Object.values(person.tasks||{});if(!tasks.length&&boss)continue;const q=put('details','');put('summary',person.email+' · '+tasks.length+' 台',q);for(const task of tasks)put('small',task.id+' · '+(task.place||''),q)}
- cloud35(box,boss,ticket);if(!boss)return;
+ cloud35(box,boss,ticket,refresh,stop=>unbind35=stop);if(!boss)return;
  const history=Object.entries(a.logs).filter(([,r])=>r.m===m).sort((x,y)=>y[1].at-x[1].at);let undone=0;
  const head=put('h2','本月異動歷程');put('p','分派版本 '+rev+' · 待分派 '+a.v.unassigned+' 台');
  for(const [id,r] of history){const q=put('details','');put('summary',id+' · '+time33(r.at),q);put('small',(r.actor||'未記載')+' · '+(r.note||''),q);for(const [c,ch] of Object.entries(r.changes||{})){const undo=ch.from&&ch.to==='';if(undo)undone++;put('p',(undo?'撤銷':ch.from?'移交':'派工')+' · '+(a.v.idx?.[c]?.id||c)+' · '+(ch.from||'待分派')+' → '+(ch.to||'待分派'),q)}}
  head.textContent+=' · '+history.length+' 筆';put('small','本月歷程中撤銷 '+undone+' 台次 · '+(marks?'各帳戶最後撤銷摘要 '+count(marks)+' 筆':'未找到撤銷摘要')+'。摘要不代表累計次數。');
  }catch{if(current()&&turn===generation){box.textContent='未確認同步，請檢查連線、版本及清冊後重新整理。';el('task').textContent='尚未確認'}}}
- const stops=[D.onValue(D.ref(db,'.info/connected'),refresh)];if(boss)stops.push(D.onValue(D.ref(db,base+'rev'),refresh));const visible=()=>{if(!document.hidden)refresh()};document.addEventListener('visibilitychange',visible);watch=()=>{generation++;stops.forEach(fn=>fn());document.removeEventListener('visibilitychange',visible)};
+ const stops=[D.onValue(D.ref(db,'.info/connected'),refresh)];if(boss)stops.push(D.onValue(D.ref(db,base+'rev'),refresh));const visible=()=>{if(!document.hidden)refresh()};document.addEventListener('visibilitychange',visible);watch=()=>{unbind35();generation++;stops.forEach(fn=>fn());document.removeEventListener('visibilitychange',visible)};
 }
 let off=()=>{},version=0;el('login').onclick=()=>A.signInWithPopup(auth,provider).catch(()=>say('登入未完成，請允許彈出視窗再試'));el('logout').onclick=async()=>{version++;off();hide();say('正在登出…');await A.signOut(auth)};A.onAuthStateChanged(auth,u=>{off();hide();const n=++version;el('login').hidden=!!u;el('logout').hidden=!u;if(!u)return say('請使用已授權的 Google 帳戶');say('正在核對巡檢名冊…');const key=btoa(u.email.toLowerCase()).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');function deny(){if(n===version){hide();say('無法核對帳戶，請確認網路與名冊，或切換帳戶。')}}off=D.onValue(D.ref(db,'demo20/view/users/'+key),s=>{if(n!==version)return;const v=s.val();if(!v||v.email!==u.email||!u.emailVerified)return deny();const manager=v.id==='M';say(v.name+' · '+v.month+' ｜ '+u.email);el('task').textContent='核對中';el('case').textContent=manager?'案件指派、退回及複核結案':'查看指派案件與回報改善';el('admin').hidden=!manager;el('menu').hidden=false;reminders(v,key,manager)},deny)})}boot().catch(()=>say('連線未完成，請重新整理'))</script></html>
