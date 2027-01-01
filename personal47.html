@@ -1,0 +1,74 @@
+<!doctype html><html lang="zh-Hant"><head><style>*{box-sizing:border-box}body{margin:auto;max-width:940px;padding:18px;background:#edf4f3;color:#16374a;font:16px/1.6 system-ui}section,details{padding:18px;background:white;border-radius:18px;margin:15px 0}h1,h2{margin:0 0 10px}h1{font-size:26px}h2,summary{font-size:19px;font-weight:bold}small{color:#4a696d}button,input,select{font:inherit;min-width:0;width:100%;height:48px;border:1px solid #aec7c4;border-radius:10px;background:white;padding:6px;color:inherit}button{background:#11695d;color:white;font-weight:bold;margin:6px 0}button:disabled{opacity:.5}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}#rows{max-height:360px;overflow:auto}p{border-bottom:1px solid #ddd;padding:8px 0;margin:0;overflow-wrap:anywhere}#msg{color:#99450d;position:sticky;top:0;background:#edf4f3}#replace{width:20px;height:20px}#stats{background:#173a4b;color:white}#stats b{font-size:21px}#staff button{width:auto;margin-left:8px}[hidden]{display:none!important}video{width:100%;max-height:45vh}#stats{padding:20px;border-radius:18px}#stats b{font-size:30px}small{display:block;overflow-wrap:anywhere}#status,#msg,#save{font-weight:600;overflow-wrap:anywhere}#msg,#save{color:#984522}#admin button{width:auto;padding:5px 16px}#logout,#reload{color:#11695b;background:white}label{display:block;margin:10px 0}h2{font-size:19px}a{color:#11695b}.line{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #cee1df;padding:10px 0}.line button{width:auto;flex-shrink:0;padding:6px 14px}.line span{overflow-wrap:anywhere}</style><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>FMS｜我的巡檢任務</title></head><body><nav aria-label="工作台導覽" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px"><a style="padding:10px 12px;background:white;border-radius:12px;color:#11695d;margin:0" href="home47.html">← 回工作台</a><a style="padding:10px 12px;background:#11695d;color:white;border-radius:12px" href="cases47.html">異常改善追蹤</a></nav><small>FMS　 /　 G17-47　·　獨立 DEMO</small><h1>我的巡檢任務</h1><div id="status" role="status">核對登入中…</div><div class="grid"><button id="login">Google 登入</button><button hidden id="logout">切換帳戶</button><button hidden id="reload">重新整理</button></div><main hidden id="app"><div id="stats"></div><details id="admin" hidden><summary>主管管理 · 登入白名單</summary><small>僅控制本頁登入。新增人員需先登錄 G17-19，等每小時同步後再啟用。停用不刪除紀錄。</small><div id="staff"></div></details><section><h2>掃碼查詢</h2><button id="camera">開啟相機</button><video playsinline muted hidden></video><details><summary>拍照、相簿或手動查詢</summary><label>拍攝 QR<input id="photo" type="file" accept="image/*" capture="environment"></label><label>從相簿選取<input id="album" type="file" accept="image/*"></label><input id="raw" placeholder="設備原始編號" maxlength="48"><button id="find">查詢</button></details><div id="msg" role="status"></div></section><section hidden id="panel"><h2 id="code"></h2><small id="place"></small><form id="form"><div id="questions"></div><label>異常必填說明<input id="note" maxlength="120"></label><div id="proof"></div><button id="send">送出 DEMO 巡檢</button></form></section><div id="save" role="status"></div><section><h2>本月設備</h2><input placeholder="搜尋設備或位置" id="filter"><div id="tasks"></div></section><small>只顯示本人任務。回執僅存 G17-20，不同步舊看板或寄信。資料每小時更新，跨月或分派異動時請等候同步。</small></main><script src="./decoder.js"></script><script type="module">
+import {attach,picker,compare} from './photos45.mjs'
+
+const $=id=>document.getElementById(id),status=$('status'),add=(p,t,tag='div')=>{const el=document.createElement(tag);el.textContent=t;p.append(el);return el};
+const prefix='https://www.gstatic.com/firebasejs/13.5.1/firebase-'
+let epoch=0
+async function start(){
+ const [{initializeApp},A,D,{default:config}]=await Promise.all(['app','auth','database'].map(k=>import(prefix+k+'.js')).concat(import('./config12.js')))
+ const app=initializeApp(config), auth=A.getAuth(app), db=D.getDatabase(app)
+ const provider=new A.GoogleAuthProvider()
+ provider.setCustomParameters({prompt:'select_account'})
+
+const items={"FE": ["位置與標示、取用動線", "瓶身外觀、底座或掛鉤", "壓力表指針在綠區（無表 CO₂ 可免查）", "安全插梢與封條", "噴嘴、皮管及接頭", "藥劑效期與檢修環"], "WD": ["機台外觀與設備標示", "出水口及接水盤清洗", "漏水及管路外觀", "出水功能與控制面板", "濾心更換與維護紀錄", "消毒紀錄"]};
+const video=document.querySelector('video'),button=$('camera'),message=s=>$('msg').textContent=s;let photos;let asset=null,revision=0;
+let ticket=0,running=false
+function stop(){
+ ticket++;running=false;video.srcObject?.getTracks().forEach(t=>t.stop())
+ video.srcObject=null;video.hidden=true;button.textContent='開啟相機'
+}
+function reset(){stop();discard();$('raw').value='';$('save').textContent=''}
+function result(r){
+ reset()
+ if(!r||r.error)return message(r?.error||'未讀到 QR Code，請靠近並避免反光。')
+ const code=r.text.trim().toUpperCase()
+ if(!/^[A-Z0-9]+(-[A-Z0-9]+)+$/.test(code)||code.length>48||code.startsWith('FE-'))return message('請掃描原始設備編號，不加 FE-。也可手動查詢。')
+ $('raw').value=code;lookup(code)
+}
+button.onclick=async()=>{
+ if(running){stop();return message('已停止掃碼。')}
+ reset();const id=ticket;running=true;button.textContent='停止掃碼';message('請允許此網站使用相機。')
+ try{
+ if(!navigator.mediaDevices?.getUserMedia)throw {name:'Unavailable'}
+ const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false})
+ if(ticket!==id){stream.getTracks().forEach(t=>t.stop());return}
+ video.srcObject=stream;video.hidden=false;await video.play()
+ if(ticket!==id)return
+ message('請對準一張 QR Code，保持手機穩定。')
+ const start=Date.now()
+ while(id===ticket){
+ if(Date.now()-start>45000)return result(null)
+ const hit=await scan(video,true)
+ if(ticket!==id)return
+ if(hit)return result(hit)
+ await new Promise(resolve=>setTimeout(resolve,180))
+ }
+ }catch(e){if(id!==ticket)return;stop();message(({NotAllowedError:'請在 Safari 網站設定允許相機，再重試。',NotFoundError:'找不到鏡頭，請改用相簿。',NotReadableError:'相機忙碌中，請關閉其他相機程式。',Unavailable:'請用 Safari 直接開啟掃碼頁。'})[e.name]||'掃碼中斷，請改用拍照。 '+e.name)}
+}
+$('photo').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return
+ e.target.value='';reset();const id=ticket,url=URL.createObjectURL(f),im=new Image()
+ message('正在辨識…')
+ try{im.src=url;await im.decode();const r=await scan(im);if(ticket===id)result(r)}
+ catch{if(ticket===id)message('讀圖失敗，請改用 JPEG 或 PNG。')}finally{URL.revokeObjectURL(url)}
+}
+function pause(){if(running){stop();message('相機已關閉，可重新開啟。')}}
+window.onpagehide=pause;document.onvisibilitychange=()=>{if(document.hidden)pause()}
+
+$('album').onchange=$('photo').onchange
+
+let mine=null,key='',who=null,off=[],finished={},online=false,stamp=0
+const ref=t=>D.ref(db,'demo20/'+t),get=async t=>(await D.get(ref(t))).val(),receipt=c=>'receipts/'+mine.month+'/'+c
+function discard(){$('note').parentElement.hidden=false;$('send').hidden=false;photos=null;$('proof').replaceChildren();asset=null;revision++;$('panel').hidden=true;$('questions').replaceChildren();$('note').value='';$('send').disabled=false}
+function clean(){epoch++;off.splice(0).forEach(f=>f());reset();mine=null;finished={};$('app').hidden=$('admin').hidden=true;for(const k of ['staff','tasks','stats','place','code'])$(k).replaceChildren();$('filter').value='';message('')}
+function block(){clean();status.textContent='目前無法存取。請確認 Google 帳戶、白名單或等候下一次同步。'}
+function draw(){if(!mine)return;const all=Object.entries(mine.tasks||{}),f=$('filter').value.trim().toUpperCase(),box=$('tasks');box.replaceChildren();$('stats').replaceChildren();add($('stats'),mine.month+'　'+mine.name);add($('stats'),'待檢 '+all.filter(([c])=>!finished[c]).length+' / '+all.length+' 台','b');if(!all.length)add(box,'目前沒有指派給你的設備。');for(const [c,t] of all.sort((a,b)=>a[0].localeCompare(b[0]))){if(!(c+' '+t.place).toUpperCase().includes(f))continue;const line=add(box,'');line.className='line';const h=add(line,c,'span');add(h,t.place+' · '+t.why,'small');const go=add(line,finished[c]?'已檢':'巡檢','button');go.onclick=()=>lookup(c)}}
+async function lookup(c){stop();discard();message('');$('save').textContent='';if(!online||!mine)return message('請連線後再試');const nonce=revision,t=mine.tasks?.[c];if(!t||!items[t.type])return message('不在本人本月任務內，請確認編號或洽主管。');if(finished[c]){const target=mine.month;$('panel').hidden=false;$('note').parentElement.hidden=true;$('send').hidden=true;$('send').disabled=true;$('code').textContent=c+' · 已檢';$('place').textContent=t.place;const info=add($('proof'),finished[c].answers.includes('1')?'異常 · '+finished[c].note:'正常','p');if(finished[c].answers.includes('1'))add($('proof'),'前往異常改善追蹤 →','a').href='cases47.html';$('panel').scrollIntoView({block:'start'});try{const proof=(await D.get(D.ref(db,'demo45/'+target+'/'+c))).val();if(nonce!==revision)return;if(proof){compare($('proof'),proof);$('panel').hidden=false;$('send').disabled=true;$('code').textContent=c;$('place').textContent=t.place}}catch{if(nonce!==revision)return;add($('proof'),'照片暫時無法讀取','small')}return message(c+' 本月已檢 · '+(finished[c].answers.includes('1')?'異常':'正常')+' '+finished[c].note)}photos=picker($('proof'),'巡檢照片（異常必填，正常選填）');asset=c;$('code').textContent=c;$('place').textContent=t.place;$('panel').hidden=false;items[t.type].forEach((text,i)=>{const l=add($('questions'),text,'label'),el=add(l,'','select');el.required=true;el.add(new Option('請選擇',''));el.add(new Option('正常','0'));el.add(new Option('異常','1'));if(i===2&&t.type==='FE'&&t.na)el.add(new Option('免查','2'))});$('panel').scrollIntoView({block:'start'})}
+$('find').onclick=()=>lookup($('raw').value.trim().toUpperCase());$('filter').oninput=draw
+$('form').onsubmit=async e=>{e.preventDefault();const c=asset,n=epoch,r=revision;if(!online||!c||!mine||finished[c])return;const answers=[...$('questions').querySelectorAll('select')].map(i=>i.value).join(''),note=$('note').value.trim();if(answers.includes('1')&&!note)return $('save').textContent='請填寫異常說明';let files;try{files=photos(answers.includes('1'))}catch(err){$('save').textContent=err.message;return}if(!confirm('確認送出 '+c+'？本月不可重複送出。'))return;$('send').disabled=true;const path=receipt(c);try{const patch={['demo20/'+path]:{key,email:who.email,uid:who.uid,answers,note,at:D.serverTimestamp()}};
+attach(patch,'demo45/'+mine.month+'/'+c+'/before',files,who,D);
+await D.update(D.ref(db),patch);const v=await get(path);if(n!==epoch||!v)return;finished[c]=v;draw();if(r===revision){discard();$('save').textContent=c+' 已儲存並回讀'}}catch{if(n===epoch&&r===revision){$('save').textContent='未確認送出，請更新清單核對權限與回執。';$('send').disabled=false}}}
+function manage(snapshot){const data=snapshot.val();if(!data?.view)return;$('admin').hidden=false;const box=$('staff');box.replaceChildren();add(box,'已檢 '+data.view.done+' · 待分派 '+data.view.unassigned+' · 同步 '+new Date(data.view.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}));for(const [k,u] of Object.entries(data.view.users)){const on=data.enabled?.[k]??['M','T'].includes(u.id),p=add(box,u.name+' · '+(on?'啟用':'停用'),'p');add(p,u.email+' · '+Object.keys(u.tasks||{}).length+' 台','small');if(u.id==='M')continue;const btn=add(p,on?'停用登入':'啟用登入','button');btn.onclick=async()=>{if(!confirm(btn.textContent+' '+u.email+'？'))return;try{await D.set(ref('enabled/'+k),!on)}catch{alert('未能變更，請更新確認')}}}}
+async function load(user){clean();who=user;const n=epoch;$('login').hidden=!!user;$('logout').hidden=$('reload').hidden=!user;if(!user){status.textContent='請使用獲授權的 Google 帳戶';return}status.textContent='核對白名單中…';key=btoa(user.email.toLowerCase()).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');try{const v=await get('view/users/'+key);if(n!==epoch)return;if(!v||v.email!==user.email)return block();mine=v;stamp=Date.now();const codes=Object.keys(v.tasks||{});await Promise.all(codes.map(async c=>{const rec=await get(receipt(c)).catch(()=>null);if(rec&&n===epoch)finished[c]=rec}));if(n!==epoch)return;status.textContent=user.email;$('app').hidden=false;draw();off.push(D.onValue(ref('view/users/'+key),snap=>{if(n===epoch&&JSON.stringify(snap.val())!==JSON.stringify(v))load(user)},()=>{if(n===epoch)block()}));if(v.id==='M')off.push(D.onValue(ref(''),snap=>{if(n===epoch)manage(snap)},()=>{$('admin').hidden=true}))}catch{if(n===epoch)block()}}
+D.onValue(D.ref(db,'.info/connected'),v=>{online=v.val()===true;if(!online&&mine){clean();status.textContent='離線，請重新整理'}});$('login').onclick=()=>A.signInWithPopup(auth,provider).catch(()=>{status.textContent='登入未完成，請允許彈出視窗後再試'});$('logout').onclick=async()=>{clean();await A.signOut(auth)};$('reload').onclick=()=>location.reload();A.onAuthStateChanged(auth,load);setInterval(()=>{if(mine&&!asset&&!running&&!document.hidden&&Date.now()-stamp>300000)load(who)},60000)
+}start().catch(()=>status.textContent='連線未完成，請重新整理')</script></body></html>
